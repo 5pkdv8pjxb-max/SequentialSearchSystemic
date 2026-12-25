@@ -1,121 +1,64 @@
-import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Scanner;
 
 public class Main {
-    private static final int DIVISOR = 21;
-    private static final int FACTOR_3 = 3;
-    private static final int FACTOR_7 = 7;
-    private static final int NOT_FOUND = -1;
-    private static final int INF = Integer.MAX_VALUE;
-    private static final String FILE_PATH = "C:\\Users\\Admin\\Downloads\\Посл поиск.txt";
+    static final int SIZE = 1000;
+    static final int MAX_VALUE = 10000;
+    static final int DIVISOR = 21;
+    static final int NONE = MAX_VALUE + 1;
 
-    public static void main(String[] args) {
-        File file = new File(FILE_PATH);
+    static int findMin(Scanner file) {
+        int min = NONE, min3 = NONE, min7 = NONE, min21 = NONE;
+        int result = Integer.MAX_VALUE;
 
-        if (!file.exists()) {
-            System.out.println("Файл не найден по пути: " + file.getAbsolutePath());
-            System.out.println("Проверьте:");
-            System.out.println("  1. Правильно ли указан путь (регистр букв не важен).");
-            System.out.println("  2. Существует ли файл на самом деле.");
-            System.out.println("  3. Нет ли опечаток в имени файла (особенно в пробеле).");
-            return;
-        }
-
-        if (!file.isFile()) {
-            System.out.println("Путь существует, но это не файл (возможно, папка).");
-            return;
-        }
-
-        try (Scanner scanner = new Scanner(file, StandardCharsets.UTF_8)) {
-            System.out.println("Файл найден. Начинаем чтение...");
-
-            if (!scanner.hasNextInt()) {
-                System.out.println("Файл пуст или не содержит чисел.");
-                return;
-            }
-
-            int sequenceSize = scanner.nextInt();
-            System.out.println("В файле указано количество элементов: " + sequenceSize);
-
-            if (sequenceSize <= 0) {
-                System.out.println("Количество элементов должно быть положительным.");
-                return;
-            }
-
-            int[] sequence = new int[sequenceSize];
-            for (int i = 0; i < sequenceSize; i++) {
-                if (!scanner.hasNextInt()) {
-                    System.out.println("В файле недостаточно чисел: ожидалось " + sequenceSize + ", прочитано " + i);
-                    return;
-                }
-                sequence[i] = scanner.nextInt();
-            }
-
-            System.out.println("Успешно считано " + sequenceSize + " чисел.");
-
-            int result = findMinimalProductMultipleOf21(sequence);
-
-            if (result == NOT_FOUND) {
-                System.out.println("Подходящее произведение не найдено. Результат: " + NOT_FOUND);
+        // Первое число может быть размером последовательности
+        int first = file.nextInt();
+        for (int i = 1; i <= SIZE; i++) {
+            int number;
+            if (i == SIZE && !file.hasNext()) {
+                number = first;
             } else {
-                System.out.println("Минимальное произведение, кратное " + DIVISOR + ": " + result);
+                if (i == SIZE && first != SIZE) {
+                    throw new IllegalArgumentException("Лишние числа в файле");
+                }
+                number = file.nextInt();
             }
 
-        } catch (FileNotFoundException e) {
-            System.out.println("FileNotFoundException: файл не найден — " + e.getMessage());
-        } catch (IOException e) {
-            System.out.println("IOException: ошибка при работе с файлом — " + e.getMessage());
-            e.printStackTrace();
-        } catch (Exception e) {
-            System.out.println("Неожиданная ошибка: " + e.getMessage());
-            e.printStackTrace();
+            if (number < 0 || number > MAX_VALUE) {
+                throw new IllegalArgumentException("Число вне диапазона от 0 до " + MAX_VALUE);
+            }
+
+            // Подбираем пару только из уже прочитанных чисел
+            int partner = min21;
+            if (number % DIVISOR == 0) partner = min;
+            else if (number % 3 == 0) partner = min7;
+            else if (number % 7 == 0) partner = min3;
+
+            if (partner != NONE) {
+                result = Math.min(result, number * partner);
+            }
+
+            min = Math.min(min, number);
+            if (number % 3 == 0) min3 = Math.min(min3, number);
+            if (number % 7 == 0) min7 = Math.min(min7, number);
+            if (number % DIVISOR == 0) min21 = Math.min(min21, number);
         }
+        if (file.hasNext()) throw new IllegalArgumentException("Лишние данные в файле");
+        return result == Integer.MAX_VALUE ? -1 : result;
     }
 
-    public static int findMinimalProductMultipleOf21(int[] sequence) {
-        int minElement = INF;
-        int minDiv3 = INF;
-        int minDiv7 = INF;
-        int minDiv21 = INF;
-        int result = INF;
-
-        for (int x : sequence) {
-            // Случай: ранее встреченный элемент кратен 21 — x может быть любым
-            if (minDiv21 != INF) {
-                result = Math.min(result, x * minDiv21);
-            }
-
-            // Случай: x кратен 21 — ранее встреченный может быть любым
-            if (x % DIVISOR == 0 && minElement != INF) {
-                result = Math.min(result, x * minElement);
-            }
-
-            // Случай: x кратен 3 — нужен ранее встреченный, кратный 7
-            if (x % FACTOR_3 == 0 && minDiv7 != INF) {
-                result = Math.min(result, x * minDiv7);
-            }
-
-            // Случай: x кратен 7 — нужен ранее встреченный, кратный 3
-            if (x % FACTOR_7 == 0 && minDiv3 != INF) {
-                result = Math.min(result, x * minDiv3);
-            }
-
-            // Обновляем минимумы
-            minElement = Math.min(minElement, x);
-            if (x % DIVISOR == 0) {
-                minDiv21 = Math.min(minDiv21, x);
-            }
-            if (x % FACTOR_3 == 0) {
-                minDiv3 = Math.min(minDiv3, x);
-            }
-            if (x % FACTOR_7 == 0) {
-                minDiv7 = Math.min(minDiv7, x);
-            }
+    public static void main(String[] args) {
+        Scanner input = new Scanner(System.in);
+        System.out.print("Введите путь к файлу: ");
+        try (Scanner file = new Scanner(Path.of(input.nextLine().trim()))) {
+            System.out.println("Минимальное произведение, кратное " + DIVISOR + ": " + findMin(file));
+        } catch (IOException e) {
+            System.out.println("Не удалось открыть файл");
+        } catch (java.util.NoSuchElementException e) {
+            System.out.println("В файле должно быть " + SIZE + " целых чисел");
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
         }
-
-        return result == INF ? NOT_FOUND : result;
     }
 }
